@@ -18,21 +18,24 @@ jobs:
         working-directory: rgz
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: rgz/requirements.txt
+
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+
       - name: Ruff check
         run: ruff check app scripts tests
 
   test:
+    needs: lint
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: rgz
+
     services:
       postgres:
         image: postgres:16
@@ -47,30 +50,37 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+
     env:
       POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
       DATABASE_URL: postgresql+psycopg://postgres:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/vacation_db
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: rgz/requirements.txt
+
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+
       - name: Create database schema
         run: python -m scripts.create_schema
+
       - name: Run pytest
         run: python -m pytest -q
 
   build:
+    needs: test
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: rgz
+
     steps:
       - uses: actions/checkout@v4
+
       - name: Build Docker image
         run: docker build -t vacation-requests:${{ github.sha }} .
 
@@ -81,10 +91,13 @@ jobs:
     defaults:
       run:
         working-directory: rgz
+
     env:
       POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+
     steps:
       - uses: actions/checkout@v4
+
       - name: Start temporary environment
         run: docker compose up -d --build
 
