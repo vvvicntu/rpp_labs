@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+ xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+ xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+ xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+ id="Definitions_Vacation24" targetNamespace="https://example.edu/vacation24">
+ <bpmn:process id="VacationRequestProcess" name="Согласование заявления на отпуск" isExecutable="false">
+  <bpmn:laneSet id="LaneSet_1">
+   <bpmn:lane id="Lane_Employee" name="Сотрудник"><bpmn:flowNodeRef>StartEvent</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Submit</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Fix</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Resubmit</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Cancel</bpmn:flowNodeRef></bpmn:lane>
+   <bpmn:lane id="Lane_Manager" name="Руководитель"><bpmn:flowNodeRef>Task_ManagerReview</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_Manager</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Return</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Reject</bpmn:flowNodeRef><bpmn:flowNodeRef>Boundary_Deadline</bpmn:flowNodeRef></bpmn:lane>
+   <bpmn:lane id="Lane_HR" name="Кадровая служба"><bpmn:flowNodeRef>Task_HRCheck</bpmn:flowNodeRef></bpmn:lane>
+   <bpmn:lane id="Lane_Accounting" name="Бухгалтерия"><bpmn:flowNodeRef>Task_AccountingCheck</bpmn:flowNodeRef></bpmn:lane>
+   <bpmn:lane id="Lane_System" name="Система"><bpmn:flowNodeRef>Task_Register</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Expire</bpmn:flowNodeRef><bpmn:flowNodeRef>End_Expired</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_ParallelSplit</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_ParallelJoin</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_Result</bpmn:flowNodeRef><bpmn:flowNodeRef>End_Approved</bpmn:flowNodeRef><bpmn:flowNodeRef>End_RejectedManager</bpmn:flowNodeRef><bpmn:flowNodeRef>End_RejectedChecks</bpmn:flowNodeRef><bpmn:flowNodeRef>End_Cancelled</bpmn:flowNodeRef></bpmn:lane>
+  </bpmn:laneSet>
+  <bpmn:startEvent id="StartEvent" name="Потребность в отпуске"/>
+  <bpmn:task id="Task_Submit" name="Подать заявление"/>
+  <bpmn:task id="Task_Register" name="Зарегистрировать заявление и записать историю"/>
+  <bpmn:task id="Task_ManagerReview" name="Рассмотреть заявление и проверить замещение"/>
+  <bpmn:boundaryEvent id="Boundary_Deadline" name="72 часа" attachedToRef="Task_ManagerReview" cancelActivity="true"><bpmn:timerEventDefinition><bpmn:timeDuration>PT72H</bpmn:timeDuration></bpmn:timerEventDefinition></bpmn:boundaryEvent>
+  <bpmn:task id="Task_Expire" name="Закрыть заявление по сроку"/>
+  <bpmn:endEvent id="End_Expired" name="Закрыто по сроку"/>
+  <bpmn:exclusiveGateway id="Gateway_Manager" name="Решение руководителя" gatewayDirection="Diverging"/>
+  <bpmn:task id="Task_Return" name="Вернуть на доработку"/>
+  <bpmn:task id="Task_Fix" name="Исправить заявление"/>
+  <bpmn:task id="Task_Resubmit" name="Повторно отправить заявление"/>
+  <bpmn:task id="Task_Reject" name="Отклонить заявление"/>
+  <bpmn:endEvent id="End_RejectedManager" name="Отклонено руководителем"/>
+  <bpmn:task id="Task_Cancel" name="Отменить заявление"/>
+  <bpmn:endEvent id="End_Cancelled" name="Заявление отменено"/>
+  <bpmn:parallelGateway id="Gateway_ParallelSplit" name="Начать две проверки" gatewayDirection="Diverging"/>
+  <bpmn:task id="Task_HRCheck" name="Проверить остаток дней и график"/>
+  <bpmn:task id="Task_AccountingCheck" name="Проверить расчёт отпускных"/>
+  <bpmn:parallelGateway id="Gateway_ParallelJoin" name="Дождаться обеих проверок" gatewayDirection="Converging"/>
+  <bpmn:exclusiveGateway id="Gateway_Result" name="Обе проверки успешны?" gatewayDirection="Diverging"/>
+  <bpmn:endEvent id="End_Approved" name="Отпуск одобрен"/>
+  <bpmn:endEvent id="End_RejectedChecks" name="Отказ по результатам проверок"/>
+
+  <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent" targetRef="Task_Submit"/>
+  <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_Submit" targetRef="Task_Register"/>
+  <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_Register" targetRef="Task_ManagerReview"/>
+  <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_ManagerReview" targetRef="Gateway_Manager"/>
+  <bpmn:sequenceFlow id="Flow_5" name="Согласовать" sourceRef="Gateway_Manager" targetRef="Gateway_ParallelSplit"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">manager_approved = true AND substitute_employee is filled</bpmn:conditionExpression></bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="Flow_6" name="Вернуть" sourceRef="Gateway_Manager" targetRef="Task_Return"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">needs_revision = true</bpmn:conditionExpression></bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="Flow_7" sourceRef="Task_Return" targetRef="Task_Fix"/>
+  <bpmn:sequenceFlow id="Flow_8" sourceRef="Task_Fix" targetRef="Task_Resubmit"/>
+  <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_Resubmit" targetRef="Task_ManagerReview"/>
+  <bpmn:sequenceFlow id="Flow_10" name="Отказать" sourceRef="Gateway_Manager" targetRef="Task_Reject"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">manager_rejected = true</bpmn:conditionExpression></bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="Flow_11" sourceRef="Task_Reject" targetRef="End_RejectedManager"/>
+  <bpmn:sequenceFlow id="Flow_12" name="Отменить" sourceRef="Gateway_Manager" targetRef="Task_Cancel"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">employee_cancelled = true</bpmn:conditionExpression></bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="Flow_13" sourceRef="Task_Cancel" targetRef="End_Cancelled"/>
+  <bpmn:sequenceFlow id="Flow_14" sourceRef="Boundary_Deadline" targetRef="Task_Expire"/>
+  <bpmn:sequenceFlow id="Flow_15" sourceRef="Task_Expire" targetRef="End_Expired"/>
+  <bpmn:sequenceFlow id="Flow_16" sourceRef="Gateway_ParallelSplit" targetRef="Task_HRCheck"/>
+  <bpmn:sequenceFlow id="Flow_17" sourceRef="Gateway_ParallelSplit" targetRef="Task_AccountingCheck"/>
+  <bpmn:sequenceFlow id="Flow_18" sourceRef="Task_HRCheck" targetRef="Gateway_ParallelJoin"/>
+  <bpmn:sequenceFlow id="Flow_19" sourceRef="Task_AccountingCheck" targetRef="Gateway_ParallelJoin"/>
+  <bpmn:sequenceFlow id="Flow_20" sourceRef="Gateway_ParallelJoin" targetRef="Gateway_Result"/>
+  <bpmn:sequenceFlow id="Flow_21" name="Да: обе успешны" sourceRef="Gateway_Result" targetRef="End_Approved"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">hr_approved = true AND accounting_approved = true</bpmn:conditionExpression></bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="Flow_22" name="Нет: есть отказ" sourceRef="Gateway_Result" targetRef="End_RejectedChecks"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">hr_approved = false OR accounting_approved = false</bpmn:conditionExpression></bpmn:sequenceFlow>
+ </bpmn:process>
+</bpmn:definitions>

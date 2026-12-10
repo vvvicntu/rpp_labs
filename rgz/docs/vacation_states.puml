@@ -1,0 +1,23 @@
+@startuml
+hide empty description
+[*] --> submitted : create
+submitted --> manager_review : start_review
+manager_review --> revision_required : return_for_revision
+revision_required --> submitted : resubmit
+manager_review --> parallel_review : approve_by_manager [substitute_employee != ""]
+manager_review --> rejected : reject_by_manager
+parallel_review --> approved : hr_check + accounting_check [оба результата положительные]
+parallel_review --> rejected : hr_check + accounting_check [хотя бы один отказ]
+submitted --> cancelled : cancel
+manager_review --> cancelled : cancel
+revision_required --> cancelled : cancel
+parallel_review --> cancelled : cancel
+submitted --> expired : expire [72 часа]
+manager_review --> expired : expire [72 часа]
+revision_required --> expired : expire [72 часа]
+parallel_review --> expired : expire [срок завершения проверок]
+state approved <<final>>
+state rejected <<final>>
+state cancelled <<final>>
+state expired <<final>>
+@enduml

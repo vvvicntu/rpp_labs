@@ -1,0 +1,13 @@
+current_state,action,role,condition,new_state
+submitted,start_review,manager,Заявление ожидает рассмотрения,manager_review
+submitted,cancel,employee,Сотрудник отменяет заявление,cancelled
+manager_review,approve_by_manager,manager,substitute_employee заполнено,parallel_review
+manager_review,return_for_revision,manager,Нужны исправления,revision_required
+manager_review,reject_by_manager,manager,Руководитель отказал,rejected
+manager_review,cancel,employee,Сотрудник отменяет заявление,cancelled
+manager_review,expire,system,Истекли 72 часа на рассмотрение,expired
+revision_required,resubmit,employee,Данные исправлены и отправлены повторно,submitted
+revision_required,cancel,employee,Сотрудник отменяет заявление,cancelled
+parallel_review,hr_check,hr,При одобрении days_count <= remaining_days; статус меняется после обеих проверок,parallel_review / approved / rejected
+parallel_review,accounting_check,accounting,При одобрении отпуск оплачиваемый и average_daily_earnings > 0 либо отпуск без оплаты; статус меняется после обеих проверок,parallel_review / approved / rejected
+parallel_review,cancel,employee,Сотрудник отменяет заявление,cancelled
