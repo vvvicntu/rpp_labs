@@ -1,12 +1,12 @@
-# Stage 1: install pinned dependencies into an isolated virtual environment.
+# 1 стадия
 FROM python:3.12 AS builder
-WORKDIR /build
+WORKDIR /build # рабочий каталог
 COPY requirements.txt ./requirements.txt
 RUN python -m venv /opt/venv \
-    && /opt/venv/bin/pip install --no-cache-dir --upgrade pip \
+    && /opt/venv/bin/pip install --no-cache-dir --upgrade pip \ # обновляем менеджер пакетов pip внутри виртуального окружения
     && /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
 
-# Stage 2: small runtime image with an unprivileged user.
+# 2 стадия
 FROM python:3.12-slim AS runtime
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
