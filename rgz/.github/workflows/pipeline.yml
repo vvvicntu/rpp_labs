@@ -1,41 +1,44 @@
 name: pipeline
 
+# события при которых запускается контейнер
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
-
+    
+# разрешаем читать содержимое репозитория
 permissions:
   contents: read
 
 jobs:
+  # линт - проверка качества кода
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest # окружение выполнения (виртуалка от гитхаба)
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v4 # загрузка кода 
+      - uses: actions/setup-python@v5 # насраиваем питон и кэширование зависимостей
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements.txt
-      - name: Install dependencies
+      - name: Install dependencies # установка библиотек
         run: python -m pip install -r requirements.txt
-      - name: Ruff check
+      - name: Ruff check # обнаруживает ошибки и нарушения правил написания кода без запуска
         run: ruff check app scripts tests
 
-  test:
+  test: 
     runs-on: ubuntu-latest
     services:
       postgres:
         image: postgres:16
-        env:
+        env:  # передаём переменные окружения контейнеру бд
           POSTGRES_DB: vacation_db
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
         ports:
           - 5432:5432
-        options: >-
+        options: >-  # проверка готовности бд
           --health-cmd "pg_isready -U postgres -d vacation_db"
           --health-interval 5s
           --health-timeout 3s
@@ -64,6 +67,7 @@ jobs:
       - name: Build Docker image
         run: docker build -t vacation-requests:${{ github.sha }} .
 
+  # развертывание 
   deploy:
     if: github.event_name == 'push'
     needs: [lint, test, build]
@@ -93,7 +97,7 @@ jobs:
                   time.sleep(2)
           else:
               raise SystemExit("Application did not become healthy")
-
+# тестовое заявление
           payload = {
               "employee_name": "CI Smoke Test",
               "employee_number": "CI-024",
