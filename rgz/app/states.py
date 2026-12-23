@@ -1,6 +1,6 @@
-"""State pattern: one class describes actions available in each status."""
+# состояния
 from app.errors import DomainError
-
+# соответсвие действий и ролей
 ACTION_ROLES = {
     "start_review": {"manager"},
     "approve_by_manager": {"manager"},
@@ -13,11 +13,12 @@ ACTION_ROLES = {
     "expire": {"system"},
 }
 
-
+# родительский класс, от которого будут наследоваться все состояния
 class BaseState:
     code = "base"
-    actions: dict[str, set[str]] = {}
-
+    # словарь, где ключ - строка, занчение - множетсво строк
+    actions: dict[str, set[str]] = {} 
+    # проверка допустимых значений
     def check_action(self, action: str, role: str) -> None:
         if action not in self.actions:
             if action in ACTION_ROLES and role not in ACTION_ROLES[action]:
@@ -25,7 +26,7 @@ class BaseState:
             raise DomainError("INVALID_STATE", 409, "Действие недопустимо в текущем состоянии")
         if role not in self.actions[action]:
             raise DomainError("FORBIDDEN", 403, "Роль не имеет права выполнять это действие")
-
+    # получение доступных действий списком
     def available_actions(self, role: str) -> list[str]:
         return sorted(action for action, roles in self.actions.items() if role in roles)
 
