@@ -1,4 +1,3 @@
-"""FastAPI application for vacation request management (variant 24)."""
 from datetime import date, datetime, time, timedelta, timezone
 from uuid import UUID
 
@@ -31,7 +30,7 @@ app = FastAPI(
     version="1.0.0",
 )
 
-
+# обработка ошибок
 @app.exception_handler(DomainError)
 async def domain_error_handler(_request, exc: DomainError) -> JSONResponse:
     return JSONResponse(
@@ -67,7 +66,7 @@ async def unexpected_error_handler(_request, _exc: Exception) -> JSONResponse:
         content={"error": "INTERNAL_ERROR", "detail": "Внутренняя ошибка сервера"},
     )
 
-
+# проверка работоспособности бд
 @app.get("/health")
 def health(session: Session = Depends(get_session)) -> JSONResponse:
     try:
@@ -79,7 +78,7 @@ def health(session: Session = Depends(get_session)) -> JSONResponse:
             content={"status": "unavailable", "db": "unavailable"},
         )
 
-
+# создание заявления
 @app.post(
     "/api/v1/vacation-requests",
     response_model=VacationRequestRead,
@@ -87,15 +86,15 @@ def health(session: Session = Depends(get_session)) -> JSONResponse:
 )
 def create_vacation_request(
     data: VacationRequestCreate,
-    x_role: str = Header(..., alias="X-Role"),
-    x_actor: str = Header(..., alias="X-Actor"),
+    x_role: str = Header(..., alias="X-Role"), # роль исполнителя
+    x_actor: str = Header(..., alias="X-Actor"), # имя исполнителя
     session: Session = Depends(get_session),
-) -> VacationRequest:
+) -> VacationRequest: # возврщщаем объект заявления
     return create_request(session, data, x_role, x_actor)
 
-
+# получение списка заявлений
 @app.get("/api/v1/vacation-requests", response_model=VacationListRead)
-def list_vacation_requests(
+def list_vacation_requests( # параметры фильрации
     status: list[str] | None = Query(default=None),
     created_from: date | None = None,
     created_to: date | None = None,
@@ -106,9 +105,9 @@ def list_vacation_requests(
     session: Session = Depends(get_session),
 ) -> dict:
     query = select(VacationRequest)
-    if status:
+    if status: # если передан список статусов, добавляем условие фильтрации
         query = query.where(VacationRequest.status.in_(status))
-    if created_from:
+    if created_from: # если указана начальная дата, то начинаем с нее
         created_from_at = datetime.combine(created_from, time.min, tzinfo=timezone.utc)
         query = query.where(VacationRequest.created_at >= created_from_at)
     if created_to:
@@ -120,13 +119,16 @@ def list_vacation_requests(
         query = query.where(VacationRequest.department == department)
     if employee_number:
         query = query.where(VacationRequest.employee_number == employee_number)
+    # общее кол-во заявлений    
     total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
+    # выполняем запрос
     items = session.scalars(
         query.order_by(VacationRequest.created_at.desc()).limit(limit).offset(offset)
     ).all()
+    # возвращаем список заявлений и их колв-о
     return {"items": items, "total": total}
 
-
+# получение конкретного заявления
 @app.get("/api/v1/vacation-requests/{request_id}", response_model=VacationRequestRead)
 def get_vacation_request(
     request_id: UUID,
@@ -137,7 +139,7 @@ def get_vacation_request(
         raise DomainError("NOT_FOUND", 404, "Заявление не найдено")
     return request
 
-
+# получение доступных действий над заявлением
 @app.get("/api/v1/vacation-requests/{request_id}/actions", response_model=ActionsRead)
 def get_available_actions(
     request_id: UUID,
@@ -147,7 +149,9 @@ def get_available_actions(
     request = session.get(VacationRequest, request_id)
     if request is None:
         raise DomainError("NOT_FOUND", 404, "Заявление не найдено")
+    # получаем объект текущего состояния и определяем, что разрешено этой роли
     actions = get_state(request.status).available_actions(x_role)
+    # находится ли в параллельной проверке
     if request.status == "parallel_review":
         if x_role == "hr" and request.hr_completed and "hr_check" in actions:
             actions.remove("hr_check")
@@ -155,7 +159,7 @@ def get_available_actions(
             actions.remove("accounting_check")
     return {"actions": actions}
 
-
+# выполнение действия над заявлением
 @app.post(
     "/api/v1/vacation-requests/{request_id}/actions/{action}",
     response_model=VacationRequestRead,
@@ -163,19 +167,19 @@ def get_available_actions(
 def execute_action(
     request_id: UUID,
     action: str,
-    payload: ActionPayload,
+    payload: ActionPayload, # доп сведения, например комментарий руководителя
     x_role: str = Header(..., alias="X-Role"),
     x_actor: str = Header(..., alias="X-Actor"),
     session: Session = Depends(get_session),
 ) -> VacationRequest:
     return perform_action(session, request_id, action, payload, x_role, x_actor)
 
-
+# получение истрии действий
 @app.get("/api/v1/vacation-requests/{request_id}/history", response_model=list[HistoryRead])
 def get_history(
     request_id: UUID,
     session: Session = Depends(get_session),
-) -> list[VacationHistory]:
+) -> list[VacationHistory]: # возвращаем именно список записей
     if session.get(VacationRequest, request_id) is None:
         raise DomainError("NOT_FOUND", 404, "Заявление не найдено")
     return list(
