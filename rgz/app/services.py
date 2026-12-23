@@ -1,4 +1,4 @@
-"""Business operations and transactional state transitions."""
+# бизнес логика
 from datetime import date
 from decimal import Decimal
 import uuid
@@ -11,8 +11,8 @@ from app.models import VacationHistory, VacationRequest
 from app.schemas import ActionPayload, VacationRequestCreate
 from app.states import get_state
 
-
-def _add_history(
+# добавление истории
+def _add_history(  # _ для внутр. использования
     session: Session,
     request: VacationRequest,
     action: str,
@@ -22,7 +22,7 @@ def _add_history(
     comment: str | None,
 ) -> None:
     session.add(
-        VacationHistory(
+        VacationHistory( # объект записи истории добавляем в сессию
             request_id=request.id,
             action=action,
             from_status=from_status,
@@ -33,8 +33,8 @@ def _add_history(
         )
     )
 
-
-def create_request(
+# создание заявления
+def create_request( #получаем сессию, проверяем роль и имя исполнителя
     session: Session,
     data: VacationRequestCreate,
     actor_role: str,
@@ -44,53 +44,57 @@ def create_request(
         raise DomainError("FORBIDDEN", 403, "Создать заявление может только сотрудник")
     with session.begin():
         values = data.model_dump()
+        # создаём объект заявления, присваиваем ему номер и начальный статус
         request = VacationRequest(
             number=f"VAC-{date.today():%Y%m%d}-{uuid.uuid4().hex[:6].upper()}",
             status="submitted",
-            **values,
+            **values, # распаковка словаря в аргументы
         )
+        # добавляем заявление в сессию и отправляем изменения в бд
         session.add(request)
         session.flush()
+       # добавляем первую запись истории
         _add_history(session, request, "create", None, actor_role, actor, "Заявление создано")
         session.flush()
     return request
 
-
+# завершение параллельной проверки
 def _finish_parallel_review(request: VacationRequest) -> None:
     if request.hr_completed and request.accounting_completed:
         request.status = (
             "approved" if request.hr_approved is True and request.accounting_approved is True else "rejected"
         )
 
-
+# выполнение действия
 def perform_action(
     session: Session,
     request_id: uuid.UUID,
     action: str,
-    payload: ActionPayload,
+    payload: ActionPayload, # доп данные
     actor_role: str,
     actor: str,
 ) -> VacationRequest:
-    with session.begin():
+    with session.begin(): # открываем транзакцию и ищем заявление
         request = session.scalar(
             select(VacationRequest).where(VacationRequest.id == request_id)
         )
         if request is None:
             raise DomainError("NOT_FOUND", 404, "Заявление не найдено")
-
+        # получаем текущее состояни и проверяем разрешено ли действие 
         get_state(request.status).check_action(action, actor_role)
         from_status = request.status
-        values = payload.model_dump(exclude_unset=True)
+        values = payload.model_dump(exclude_unset=True) # данные --> словарь
         comment = values.pop("comment", None)
         approved = values.pop("approved", None)
-
+        # если руководитель начал рассмотрение, меняем статус заявления
         if action == "start_review":
             request.status = "manager_review"
-        elif action == "approve_by_manager":
+        elif action == "approve_by_manager": # проверяем наличие замещающего сотрудника
             if not request.substitute_employee or not request.substitute_employee.strip():
                 raise DomainError(
                     "VALIDATION_ERROR", 422, "Для согласования укажите сотрудника, замещающего на время отпуска"
                 )
+            # переводим на параллельную проверку
             request.status = "parallel_review"
             request.hr_completed = False
             request.hr_approved = None
@@ -98,12 +102,15 @@ def perform_action(
             request.accounting_completed = False
             request.accounting_approved = None
             request.accounting_comment = None
+            # возврат н адоработку
         elif action == "return_for_revision":
             request.status = "revision_required"
             request.manager_comment = comment
+            # отказ
         elif action == "reject_by_manager":
             request.status = "rejected"
             request.manager_comment = comment
+            # повторная подача
         elif action == "resubmit":
             allowed_fields = {
                 "start_date",
