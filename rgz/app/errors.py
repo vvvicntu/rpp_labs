@@ -1,6 +1,4 @@
-"""Application-level errors with a consistent HTTP representation."""
-
-
+# единое представление ошибок
 class DomainError(Exception):
     def __init__(self, code: str, status_code: int, detail: str) -> None:
         super().__init__(detail)
