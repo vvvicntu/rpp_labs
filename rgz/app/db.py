@@ -1,4 +1,4 @@
-"""Database configuration and SQLAlchemy base."""
+# подключение к бд
 import os
 from collections.abc import Generator
 
@@ -10,15 +10,13 @@ DATABASE_URL = os.getenv(
     "postgresql+psycopg://postgres:postgres@localhost:5432/vacation_db",
 )
 
-engine = create_engine(DATABASE_URL, pool_pre_ping=True)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+engine = create_engine(DATABASE_URL, pool_pre_ping=True) # объект для управления соединениями с бд
+SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False) # фабрика сессий
 
-
+# базовый класс (на него ссылаемся в models.py)
 class Base(DeclarativeBase):
-    """Base class for ORM models."""
 
-
+# функция, которая предоставляет сессию базы данных для обработки запроса
 def get_session() -> Generator[Session, None, None]:
-    """Provide one database session per request."""
     with SessionLocal() as session:
         yield session
