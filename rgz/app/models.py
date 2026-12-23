@@ -1,4 +1,4 @@
-"""SQLAlchemy models for vacation requests and their immutable history."""
+# структура таблиц бд
 from datetime import date, datetime, timezone
 from decimal import Decimal
 import uuid
@@ -19,7 +19,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
-
+# состояния заявлений
 STATUSES = (
     "submitted",
     "manager_review",
@@ -31,25 +31,27 @@ STATUSES = (
     "expired",
 )
 
-
+# создаем класс заявления
 class VacationRequest(Base):
-    """A vacation request."""
 
-    __tablename__ = "vacation_requests"
+    __tablename__ = "vacation_requests" # название соответствующей таблицы в PostgreSQL
     __table_args__ = (
-        CheckConstraint(
+        CheckConstraint( #доступные варинаты для столбца статус
             "status IN ('submitted', 'manager_review', 'revision_required', "
             "'parallel_review', 'approved', 'rejected', 'cancelled', 'expired')",
             name="ck_vacation_requests_status",
         ),
+        # проверки 
         CheckConstraint("vacation_type IN ('annual', 'unpaid')", name="ck_vacation_type"),
         CheckConstraint("days_count > 0", name="ck_days_count_positive"),
         CheckConstraint("remaining_days >= 0", name="ck_remaining_days_nonnegative"),
         CheckConstraint("end_date >= start_date", name="ck_vacation_dates"),
         CheckConstraint("average_daily_earnings >= 0", name="ck_average_earnings_nonnegative"),
+        # создаём индекс по столбцу status, чтобы ускорить поиск заявлений по статусам
         Index("ix_vacation_requests_status", "status"),
     )
 
+    # основные поля таблицы
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     number: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="submitted")
@@ -84,13 +86,13 @@ class VacationRequest(Base):
     accounting_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     accounting_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
 
+    # oдному заявлению соответствует список записей истории
     history: Mapped[list["VacationHistory"]] = relationship(
         back_populates="request", order_by="VacationHistory.occurred_at"
     )
 
-
+# таблица истории действий
 class VacationHistory(Base):
-    """Append-only history of actions performed on a vacation request."""
 
     __tablename__ = "vacation_history"
     __table_args__ = (Index("ix_vacation_history_request_id", "request_id"),)
